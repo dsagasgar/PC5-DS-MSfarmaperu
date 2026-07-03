@@ -1,0 +1,35 @@
+server:
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+
+      routes:
+
+        - id: user-service
+          uri: lb://farmaPeruBackenMSuserService
+          predicates:
+            - Path=/api1/users/**
+
+        - id: auth-service
+          uri: lb://farmaPeruBackendMSauthService
+          predicates:
+            - Path=/api1/auth/**
+
+        - id: backend-api
+          uri: lb://farmaceuticas-peru-back-end
+          predicates:
+            - Path=/api/**
+  port: 8080
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_SERVER}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: gateway,health,info

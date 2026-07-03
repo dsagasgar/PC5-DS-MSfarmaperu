@@ -1,0 +1,16 @@
+server:
+  port: 8888
+spring:
+  application:
+    name: farmaPeruBackendMSConfig
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/config
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_SERVER:http://eureka:8761/eureka/}

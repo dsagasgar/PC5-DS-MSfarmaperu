@@ -1,0 +1,2 @@
+- Cambiar el campo modules del pom.xml proyecto padre
+- Incluir eureka client en el ms config

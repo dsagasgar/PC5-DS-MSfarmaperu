@@ -1,0 +1,159 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+
+    ports:
+      - "5432:5432"
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: farmacia_db
+
+    volumes:
+      - ./postgres-init/00-init.sql:/docker-entrypoint-initdb.d/00-init.sql
+      - ./db/users/01-schema.sql:/docker-entrypoint-initdb.d/01-users-schema.sql
+      - ./db/users/02-data.sql:/docker-entrypoint-initdb.d/02-users-data.sql
+
+      - pgdata:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d farmacia_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    
+    networks:
+      - farmaperu-network
+
+  eureka:
+    build: ./farmaPeruBackendMSEureka
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    restart: unless-stopped
+    networks:
+      - farmaperu-network
+    healthcheck:
+      test: [ "CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8761/actuator/health || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  config:
+    build: ./farmaPeruBackendMSConfig
+    container_name: config-server
+    ports:
+      - "8888:8888"
+    restart: unless-stopped
+    environment:
+      EUREKA_SERVER: http://eureka:8761/eureka/
+    depends_on:
+      - eureka
+    networks:
+      - farmaperu-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8888/farmaPeruBackendMSEureka/default || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  gateway:
+    build: ./farmaPeruBackendMSapiGateway
+    container_name: gateway
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    environment:
+      EUREKA_SERVER: http://eureka:8761/eureka/
+      SPRING_CONFIG_IMPORT: optional:configserver:http://config:8888
+    depends_on:
+      - eureka
+      - config
+      - user-service
+      - auth-service
+      - backend-api
+    networks:
+      - farmaperu-network
+    
+  user-service:
+    build: ./farmaPeruBackenMSuserService
+    container_name: user-service
+    ports:
+      - "8082:8082"
+    restart: unless-stopped
+    environment:
+      EUREKA_SERVER: http://eureka:8761/eureka/
+      SPRING_CONFIG_IMPORT: optional:configserver:http://config:8888
+    depends_on:
+      - eureka
+      - config
+      - postgres
+    networks:
+      - farmaperu-network
+
+  auth-service:
+    build: ./farmaPeruBackendMSauthService
+    container_name: auth-service
+    ports:
+      - "8083:8083"
+    restart: unless-stopped
+    environment:
+      EUREKA_SERVER: http://eureka:8761/eureka/
+      SPRING_CONFIG_IMPORT: optional:configserver:http://config:8888
+    depends_on:
+      - eureka
+      - config
+      - postgres
+    networks:
+      - farmaperu-network
+  
+  postgres-db:
+      image: postgres:18-alpine
+      container_name: postgres-db
+      environment:
+        POSTGRES_DB: farmaceuticas_peru_db
+        POSTGRES_USER: farma_admin
+        POSTGRES_PASSWORD: "FarmaSecurePassword2026"
+      ports:
+        - "5434:5432"
+      restart: always
+      networks:
+      - farmaperu-network
+
+  backend-api:
+    build: ./farmaceuticas-peru-back-end
+    container_name: spring-backend
+    ports:
+      - "8081:8081"
+    depends_on:
+      - postgres-db
+    environment:
+      - EUREKA_SERVER=http://eureka:8761/eureka/
+      - DB_HOST=postgres-db
+      - DB_NAME=farmaceuticas_peru_db
+      - DB_USER=farma_admin                        # Sincronizado con las nuevas credenciales de la BD
+      - DB_PASSWORD=FarmaSecurePassword2026        # Sincronizado con las nuevas credenciales de la BD
+    restart: always
+    networks:
+      - farmaperu-network
+
+  frontend-app:
+      build: ./farmaceuticas-peru-front-end
+      container_name: angular-frontend
+      ports:
+        - "80:80"
+      depends_on:
+        - backend-api
+      restart: always
+      networks:
+      - farmaperu-network
+
+volumes:
+  pgdata:
+
+networks:
+  farmaperu-network:
+    driver: bridge

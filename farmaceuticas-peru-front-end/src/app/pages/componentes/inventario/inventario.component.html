@@ -1,0 +1,134 @@
+<div class="inventario-container">
+  <div class="header">
+    <h1>Gestión de Inventario</h1>
+    <button (click)="abrirModalAgregar()" class="btn-nuevo">+ Agregar Producto</button>
+  </div>
+
+  <div class="controles">
+    <div class="search-group">
+      <input type="text" [(ngModel)]="busqueda" (input)="onBusqueda()" placeholder="Buscar producto por nombre o marca..."/>
+    </div>
+    <div class="filter-group">
+      <select [(ngModel)]="filtroEstado" (change)="onBusqueda()">
+        <option value="">Todos los estados</option>
+        <option value="disponible">Disponible</option>
+        <option value="bajo-stock">Bajo Stock</option>
+        <option value="agotado">Agotado</option>
+      </select>
+      <select [(ngModel)]="filtroCategoria" (change)="onBusqueda()">
+        <option value="">Todas las categorías</option>
+        <option value="Antibioticos">Antibióticos</option>
+        <option value="Anti-inflamatorio">Anti-inflamatorio</option>
+        <option value="Vitaminas">Vitaminas</option>
+        <option value="Analgesicos">Analgésicos</option>
+      </select>
+    </div>
+    
+    <div class="stats">
+      <div class="stat">
+        <span class="label">Total Ítems:</span>
+        <span class="valor">{{ totalProductos$ | async }}</span>
+      </div>
+      <div class="stat">
+        <span class="label">Valor Activo:</span>
+        <span class="valor">{{ (valorInventario$ | async) | currency:'S/ ' }}</span>
+      </div>
+      <div class="stat alert">
+        <span class="label">Bajo Stock:</span>
+        <span class="valor">{{ bajoStock$ | async }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabla-contenedor">
+    <table class="tabla-inventario">
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Marca</th>
+          <th>Categoría</th>
+          <th>Stock Físico</th>
+          <th>Cuota Venta</th>
+          <th>Precio</th>
+          <th>Vencimiento</th>
+          <th>Lote</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let producto of (productosFiltrados$ | async)" [ngClass]="'estado-' + calcularEstado(producto)">
+          <td class="nombre">{{ producto.nombre }} <small>({{ producto.codigo }})</small></td>
+          <td>{{ producto.marca }}</td>
+          <td>{{ producto.categoria }}</td>
+          <td class="cantidad">{{ producto.stock }}</td>
+          <td><strong>{{ producto.stockVenta }}</strong></td>
+          <td class="precio">{{ producto.precioUnitario | currency:'S/ ' }}</td>
+          <td>{{ producto.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
+          <td>{{ producto.lote }}</td>
+          <td>
+            <span [ngClass]="'badge-' + calcularEstado(producto)">
+              {{ calcularEstado(producto) | uppercase }}
+            </span>
+          </td>
+          <td class="acciones-cell">
+            <button (click)="editarProducto(producto)" class="btn-editar">Asignar Cuota</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div *ngIf="(productosFiltrados$ | async)?.length === 0" class="sin-resultados">
+      <p>No hay productos que coincidan con los criterios de búsqueda en la base de datos.</p>
+    </div>
+  </div>
+
+  <div *ngIf="mostrarModal" class="modal-overlay" (click)="cerrarModal()">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <h2>{{ editando ? 'Modificar Cuota de Venta' : 'Visualizar Registro' }}</h2>
+      
+      <div class="form-group">
+        <label>Nombre del Producto</label>
+        <input type="text" [(ngModel)]="productoForm.nombre" readonly disabled/>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Categoría</label>
+          <input type="text" [(ngModel)]="productoForm.categoria" readonly disabled/>
+        </div>
+        <div class="form-group">
+          <label>Stock Físico Real en Almacén</label>
+          <input type="number" [(ngModel)]="productoForm.stock" readonly disabled/>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Precio Unitario (S/)</label>
+          <input type="number" [(ngModel)]="productoForm.precioUnitario" readonly disabled/>
+        </div>
+        <div class="form-group">
+          <label style="color: #0056b3;">Stock para Venta al Público</label>
+          <input type="number" [(ngModel)]="productoForm.stockVenta" min="0" [max]="productoForm.stock"/>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Fecha de Vencimiento</label>
+          <input type="date" [(ngModel)]="productoForm.fechaVencimiento" readonly disabled/>
+        </div>
+        <div class="form-group">
+          <label>Lote</label>
+          <input type="text" [(ngModel)]="productoForm.lote" readonly disabled/>
+        </div>
+      </div>
+
+      <div class="modal-acciones">
+        <button (click)="cerrarModal()" class="btn-cancelar">Cancelar</button>
+        <button (click)="guardarProducto()" class="btn-guardar">Actualizar en Base de Datos</button>
+      </div>
+    </div>
+  </div>
+</div>
